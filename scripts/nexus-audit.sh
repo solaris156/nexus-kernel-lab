@@ -4,7 +4,7 @@
 set -u
 set -o pipefail
 
-ROOT="$(cd "$(dirname "\${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VERSION="7.3.5"
 SOURCE="$ROOT/sources/linux-$VERSION"
 PATCH_DIR="$ROOT/patches"
@@ -121,8 +121,8 @@ for spec in \
     "power:regulator|axp|battery|power-supply" \
     "usb:dwc2|dwc3|ehci|ohci|usb";
 do
-    NAME="\${spec%%:*}"
-    PATTERN="\${spec#*:}"
+    NAME="${spec%%:*}"
+    PATTERN="${spec#*:}"
     DEST="$OUT/inventory-$NAME.txt"
     grep -RilE "$PATTERN" "$SOURCE/drivers" "$SOURCE/sound" "$SOURCE/arch/arm64/boot/dts" \
         2>/dev/null | sort -u > "$DEST" || true
@@ -177,7 +177,7 @@ log ""
 if [ -f "$SERIES" ]; then
     BAD_SERIES=0
     while IFS= read -r LINE || [ -n "$LINE" ]; do
-        NAME="\${LINE%%[[:space:]]*}"
+        NAME="${LINE%%[[:space:]]*}"
         case "$NAME" in
             ""|\#*) continue ;;
         esac
@@ -200,7 +200,7 @@ fi
 while IFS= read -r script; do
     [ -n "$script" ] || continue
     if bash -n "$script"; then
-        pass "Składnia Bash: \${script#"$ROOT/"}" "bash_syntax_$(basename "$script")"
+        pass "Składnia Bash: ${script#"$ROOT/"}" "bash_syntax_$(basename "$script")"
     else
         fail "Błąd składni Bash: $script" "bash_syntax_$(basename "$script")"
     fi
