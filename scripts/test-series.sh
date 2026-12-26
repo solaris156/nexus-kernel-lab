@@ -13,70 +13,79 @@ RESULTS="$TEST_ROOT/results.tsv"
 
 if [ ! -f "$SOURCE/Makefile" ]; then
     echo "Brak źródeł Linux $VERSION. Najpierw uruchom: bash scripts/fetch-linux.sh"
-elif [ ! -f "$SERIES" ]; then
+    exit 1
+fi
+
+if [ ! -f "$SERIES" ]; then
     echo "Brak pliku patches/series."
-elif ! command -v patch >/dev/null 2>&1; then
+    exit 1
+fi
+
+if ! command -v patch >/dev/null 2>&1; then
     echo "Brak programu patch."
-else
-    mkdir -p "$KERNEL" "$LOGS"
-    cp -a "$SOURCE/." "$KERNEL/"
-    printf 'index\tpatch\tstatus\toffset\tlog\n' > "$RESULTS"
+    exit 1
+fi
 
-    INDEX=0
-    FAIL=0
+mkdir -p "$KERNEL" "$LOGS" || exit 1
+cp -a "$SOURCE/." "$KERNEL/" || exit 1
+printf 'index\tpatch\tstatus\toffset\tlog\n' > "$RESULTS"
 
-    while IFS= read -r LINE || [ -n "$LINE" ]; do
-        NAME="${LINE%%[[:space:]]*}"
-        case "$NAME" in
-            ""|#*) continue ;;
-        esac
+INDEX=0
+FAIL=0
 
-        INDEX=$((INDEX + 1))
-        PATCH_FILE="$PATCH_DIR/$NAME"
-        LOG="$LOGS/$NAME.log"
+while IFS= read -r LINE || [ -n "$LINE" ]; do
+    NAME="${LINE%%[[:space:]]*}"
+    case "$NAME" in
+        ""|\#*) continue ;;
+    esac
 
-        if [ ! -f "$PATCH_FILE" ]; then
-            echo "FAIL: brak pliku $PATCH_FILE"
-            printf '%s\t%s\tFAIL_MISSING\t-\t%s\n' "$INDEX" "$NAME" "$LOG" >> "$RESULTS"
-            FAIL=1
-            break
-        fi
+    INDEX=$((INDEX + 1))
+    PATCH_FILE="$PATCH_DIR/$NAME"
+    LOG="$LOGS/$NAME.log"
 
-        echo "[$INDEX] $NAME"
-        patch -F0 -g0 -p1 --no-backup-if-mismatch -d "$KERNEL" -t -N < "$PATCH_FILE" > "$LOG" 2>&1
-        RC=$?
-
-        if [ "$RC" -eq 0 ]; then
-            if grep -qi 'offset' "$LOG"; then
-                STATUS="PASS_OFFSET"
-                OFFSET="yes"
-                echo "PASS, ale wykryto offset. Wymaga przeglądu."
-            else
-                STATUS="PASS"
-                OFFSET="no"
-                echo "PASS bez fuzz i bez offsetu."
-            fi
-        else
-            STATUS="FAIL"
-            OFFSET="-"
-            FAIL=1
-            echo "FAIL. Szczegóły: $LOG"
-            tail -40 "$LOG"
-        fi
-
-        printf '%s\t%s\t%s\t%s\t%s\n' "$INDEX" "$NAME" "$STATUS" "$OFFSET" "$LOG" >> "$RESULTS"
-
-        if [ "$FAIL" -ne 0 ]; then
-            break
-        fi
-    done < "$SERIES"
-
-    echo
-    echo "Wynik: $RESULTS"
-    echo "Logi: $LOGS"
-    if [ "$FAIL" -eq 0 ]; then
-        echo "Seria zakończona. PASS oznacza tylko poprawne nałożenie."
-    else
-        echo "Seria nie przeszła w całości."
+    if [ ! -f "$PATCH_FILE" ]; then
+        echo "FAIL: brak pliku $PATCH_FILE"
+        printf '%s\t%s\tFAIL_MISSING\t-\t%s\n' "$INDEX" "$NAME" "$LOG" >> "$RESULTS"
+        FAIL=1
+        break
     fi
+
+    echo "[$INDEX] $NAME"
+    if patch -F0 -g0 -p1 --no-backup-if-mismatch -d "$KERNEL" -t -N < "$PATCH_FILE" > "$LOG" 2>&1; then
+        if grep -qi 'offset' "$LOG"; then
+            STATUS="PASS_OFFSET"
+            OFFSET="yes"
+            echo "PASS, ale wykryto offset. Wymaga przeglądu."
+        else
+            STATUS="PASS"
+            OFFSET="no"
+            echo "PASS bez fuzz i bez offsetu."
+        fi
+    else
+        STATUS="FAIL"
+        OFFSET="-"
+        FAIL=1
+        echo "FAIL. Szczegóły: $LOG"
+        tail -40 "$LOG"
+    fi
+
+    printf '%s\t%s\t%s\t%s\t%s\n' "$INDEX" "$NAME" "$STATUS" "$OFFSET" "$LOG" >> "$RESULTS"
+
+    if [ "$FAIL" -ne 0 ]; then
+        break
+    fi
+done < "$SERIES"
+
+echo
+echo "Liczba sprawdzonych patchy: $INDEX"
+echo "Wynik: $RESULTS"
+echo "Logi: $LOGS"
+
+if [ "$FAIL" -ne 0 ]; then
+    echo "WYNIK: FAIL — seria nie przeszła w całości."
+    exit 1
+elif [ "$INDEX" -eq 0 ]; then
+    echo "WYNIK: BRAK PATCHY — baza źródłowa jest gotowa, ale nie testowano jeszcze zmian."
+else
+    echo "WYNIK: PASS — wszystkie patche nałożono bez fuzz. PASS nie potwierdza działania sprzętu."
 fi
