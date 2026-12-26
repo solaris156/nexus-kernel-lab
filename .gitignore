@@ -1,0 +1,13 @@
+# Local kernel sources and build outputs
+sources/
+build/
+logs/*
+!logs/.gitkeep
+*.o
+*.ko
+*.dtb
+*.img
+*.bin
+*.tar
+*.tar.xz
+*.log
