@@ -112,30 +112,39 @@ else
 fi
 
 log ""
-# 4. Inwentaryzacja sterowników i podsystemów — wykrywanie, nie potwierdzenie zgodności.
-for spec in \
-    "display:panel|drm|mipi|lcd|backlight" \
-    "audio:sun50i|h700|codec|sound|audio" \
-    "input:joypad|gamepad|adc-joystick|gpio-keys" \
-    "wireless:8821|rtl|brcm|wifi|bluetooth" \
-    "power:regulator|axp|battery|power-supply" \
-    "usb:dwc2|dwc3|ehci|ohci|usb";
-do
-    NAME="${spec%%:*}"
-    PATTERN="${spec#*:}"
-    DEST="$OUT/inventory-$NAME.txt"
-    grep -RilE "$PATTERN" "$SOURCE/drivers" "$SOURCE/sound" "$SOURCE/arch/arm64/boot/dts" \
-        2>/dev/null | sort -u > "$DEST" || true
-    COUNT="$(wc -l < "$DEST" | tr -d ' ')"
-    if [ "$COUNT" -gt 0 ]; then
-        pass "Inwentaryzacja $NAME: $COUNT pasujących plików (nie potwierdza obsługi RG40XX H)" "inventory_$NAME"
-        head -25 "$DEST" | tee -a "$REPORT"
+# 4. Inwentaryzacja sterowników w konkretnych podsystemach.
+# Wyniki wskazują pliki do analizy, a nie potwierdzają zgodności sprzętowej.
+inventory() {
+    local name="$1" pattern="$2"
+    shift 2
+    local dest="$OUT/inventory-$name.txt"
+    local paths=()
+    local path
+    for path in "$@"; do
+        [ -d "$SOURCE/$path" ] && paths+=("$SOURCE/$path")
+    done
+    if [ "${#paths[@]}" -eq 0 ]; then
+        warn "Brak katalogów źródłowych dla kategorii $name" "inventory_$name"
+        return
+    fi
+    grep -RilE "$pattern" "${paths[@]}" 2>/dev/null | sort -u > "$dest" || true
+    local count
+    count="$(wc -l < "$dest" | tr -d ' ')"
+    if [ "$count" -gt 0 ]; then
+        pass "Inwentaryzacja $name: $count plików do dalszej analizy" "inventory_$name"
+        head -20 "$dest" | tee -a "$REPORT"
     else
-        warn "Nie znaleziono plików dla kategorii $NAME" "inventory_$NAME"
+        warn "Nie znaleziono kandydatów w podsystemie $name" "inventory_$name"
     fi
     log ""
-done
+}
 
+inventory display 'panel|mipi|dsi|dpi|backlight|sun4i.*(de|tcon)' drivers/gpu/drm/panel drivers/gpu/drm/sun4i drivers/video
+inventory audio 'sun[458]|codec|i2s|audio' sound/soc/sunxi sound/soc/codecs
+inventory input 'joy|gamepad|adc|gpio' drivers/input/joystick drivers/input/misc
+inventory wireless '8821|rtl|brcm|bluetooth' drivers/net/wireless drivers/bluetooth
+inventory power 'axp|regulator|battery|power' drivers/regulator drivers/power drivers/power/supply
+inventory usb 'sunxi|dwc2|dwc3|ehci|ohci' drivers/usb
 # 5. Kontrola lokalnych DTS i konfiguracji
 if [ -d "$DTS_DIR" ]; then
     find "$DTS_DIR" -type f \( -name '*.dts' -o -name '*.dtsi' \) -print > "$OUT/local-dts.txt"
