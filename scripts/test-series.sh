@@ -26,8 +26,27 @@ if ! command -v patch >/dev/null 2>&1; then
     exit 1
 fi
 
+# Nie kopiuj całego drzewa, jeśli seria patchy jest pusta.
+PATCH_COUNT=$(grep -Ev '^[[:space:]]*(#|$)' "$SERIES" | wc -l)
+if [ "$PATCH_COUNT" -eq 0 ]; then
+    echo "Liczba sprawdzonych patchy: 0"
+    echo "WYNIK: BRAK PATCHY — źródła są przygotowane, ale nie ma jeszcze zmian do testowania."
+    exit 0
+fi
+
+# Sprawdź dostęp do źródeł przed rozpoczęciem kopiowania.
+UNREADABLE=$(find "$SOURCE" -type f ! -readable -print -quit)
+if [ -n "$UNREADABLE" ]; then
+    echo "BŁĄD: pliki źródłowe nie są czytelne dla użytkownika: $UNREADABLE"
+    echo "Sprawdź właściciela i uprawnienia. Nie uruchamiaj tego skryptu przez sudo."
+    exit 1
+fi
+
 mkdir -p "$KERNEL" "$LOGS" || exit 1
-cp -a "$SOURCE/." "$KERNEL/" || exit 1
+cp -a "$SOURCE/." "$KERNEL/" || {
+    echo "BŁĄD: kopiowanie źródeł nie powiodło się."
+    exit 1
+}
 printf 'index\tpatch\tstatus\toffset\tlog\n' > "$RESULTS"
 
 INDEX=0
