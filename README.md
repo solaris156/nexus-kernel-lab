@@ -22,7 +22,7 @@ Laboratorium do odtwarzalnego przygotowania i testowania zmian jądra Linux dla 
 
 ## Szybki start
 
-1. Pobierz i zweryfikuj źródła: `bash scripts/fetch-linux.sh`.
+1. Pobierz źródła, sprawdź wersję i zapisz SHA256: `bash scripts/fetch-linux.sh`.
 2. Przygotuj serię patchy w `patches/series`.
 3. Testuj na czystym drzewie: `bash scripts/test-series.sh`.
 
