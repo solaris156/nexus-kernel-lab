@@ -37,6 +37,8 @@ Ważne: ten plik referencyjny odwołuje się do etykiety `&joypad`. W lokalnym L
 
 ROCKNIX ma też wariant `sun50i-h700-anbernic-rg40xx-h-v2-panel.dts`, który zmienia kompatybilność panelu na `anbernic,rg40xx-v2-panel`. Nie wolno mieszać konfiguracji panelu V1 i V2.
 
+W repozytorium NEXUS dodano plik `dts/rg40xx-h-rocknix-reference.dts`. Jest oznaczony jako referencyjny i nie jest dodany do listy budowanych DTB.
+
 ## Panel LCD
 
 Panel RG40XX H/V jest identyfikowany jako YLM-LBV0400001X-V1, 4 cale, 640×480. Źródła:
@@ -48,6 +50,10 @@ Panel RG40XX H/V jest identyfikowany jako YLM-LBV0400001X-V1, 4 cale, 640×480. 
 Sterownik panelu wymaga właściwej sekwencji inicjalizacji. To nie jest zamiennik dla konfiguracji panelu RG35XX Plus. W lokalnym Linux 7.3.5 znaleziono ogólny sterownik `panel-newvision-nv3052c.c`, ale nie potwierdzono w nim identyfikatora i danych panelu RG40XX. Przed integracją należy porównać pełny patch NV3052C z lokalnym plikiem i Kconfig/Makefile.
 
 Wariant V2 wymaga odrębnej identyfikacji i właściwego firmware panelu. Błędna tabela inicjalizacji może dać czarny, różowy lub zniekształcony obraz mimo działającego podświetlenia.
+
+Dodatkowy materiał do analizy: https://github.com/iDentitY4/TetsuOS/blob/245dc63cc195464bdb8c3293ba02299735d21a7e/board/h700/patches/linux/0021-h700-add-rg40xx-rg35xx-pro-rg34xx-and-rgcubexx.patch
+
+Ten patch zawiera obsługę RG40XX H z głównym sterownikiem `adc-joystick` oraz rozszerzenie `panel-newvision-nv3052c.c` z danymi paneli. Autorzy wyraźnie oznaczyli nowe urządzenia jako nieprzetestowane na uruchomionym jądrze. Jest to materiał do porównania, a nie gotowa podstawa do włączenia. W szczególności jego panel V1/V2, tryby obrazu, sekwencje rejestrów i przypisania GPIO trzeba zweryfikować niezależnie.
 
 ## Joystick i przyciski
 
@@ -64,6 +70,8 @@ Dodatkowe wystąpienie patcha dla gałęzi Armbian sunxi 7.3:
 Uwaga audytowa: znaleziony kod zawiera dodatkową ścieżkę Miyoo opartą o otwieranie `/dev/ttyS1`, manipulowanie konfiguracją TTY z poziomu kernela i wątek odczytu danych szeregowych. Nie jest to potrzebne do RG40XX H. Nie dodawać tego pliku wprost do NEXUS OS. Należy odseparować i przejrzeć wyłącznie część obsługującą ADC, GPIO, mapowanie osi i rumble, a następnie sprawdzić zależności względem Linux 7.3.5.
 
 Patch Armbian ma nagłówki indeksów plików zastępcze (`111111...` / `222222...`) i nie może być traktowany jako gotowy, zweryfikowany patch dla naszego drzewa. Najpierw przygotować czysty port i kompilować jako osobny moduł lub patch na kopii źródeł.
+
+Istnieje też alternatywna droga wykorzystująca upstreamowy `adc-joystick` wraz z węzłem multipleksera IIO i GPIO. Opisuje ją powyższy patch TetsuOS. Warto ją porównać z ROCKNIX, ponieważ ogranicza zależność od dużego sterownika z dodatkowymi funkcjami Miyoo. Nie zakładamy jednak, że lokalne bindingi i sterowniki Linux 7.3.5 obsłużą wszystkie elementy bez poprawek.
 
 ## Wi-Fi i Bluetooth
 
