@@ -27,3 +27,5 @@ Laboratorium do odtwarzalnego przygotowania i testowania zmian jądra Linux dla 
 3. Testuj na czystym drzewie: `bash scripts/test-series.sh`.
 
 Szczegóły znajdują się w `docs/WORKFLOW.md`. Macierz rewizji i kompatybilności RG40XX H: `docs/RG40XX-H-COMPATIBILITY-MATRIX.md`.
+Procedura pozyskania i bezpiecznej inwentaryzacji StockOS/StockMod: `docs/STOCKOS-ACQUISITION-AND-INVENTORY.md`. Skrypt lokalny: `scripts/collect-stockos-inventory.sh`.
+ Macierz rewizji i kompatybilności RG40XX H: `docs/RG40XX-H-COMPATIBILITY-MATRIX.md`.
