@@ -30,18 +30,21 @@ The command stream supports MIPI commands with variable-length arguments and del
 
 This means the kernel driver alone is not sufficient. A matching `.panel` firmware file must be created, included in the OS firmware tree/image, and matched to the panel compatible. The patch excerpt does not provide a verified RG40XX H firmware profile or prove that every RG40XX H panel revision uses the same controller, wiring, timings, or initialization commands.
 
-The binding's `panel-mipi-dpi-spi` compatible denotes a DPI pixel path with SPI command/control support, not proof that the panel pixels are transported over MIPI-DSI. The driver contains separate DSI and DBI/SPI paths; the exact RG40XX H wiring and host-controller path must be confirmed from its DTS and hardware.
+The binding's `panel-mipi-dpi-spi` compatible denotes a DPI pixel path with SPI command/control support, not proof that the panel pixels are transported over MIPI-DSI. The driver contains separate DSI and DBI/SPI paths. The SPI probe initializes MIPI-DBI over SPI; the DSI probe configures lanes, pixel format and mode flags from firmware, then attaches the DSI device. The exact RG40XX H wiring and host-controller path must be confirmed from its DTS and hardware.
 
 The inspected driver also creates debugfs entries for display ID and raw command writes when debugfs is enabled. Keep this diagnostic interface limited to privileged development/debug use; do not build normal user-facing functionality around arbitrary raw panel commands.
 
+Preliminary code-review item: the firmware loader reads `config->num_timings` to calculate the timing-array offset before it has explicitly verified that the blob contains the complete `panel_firmware_config` structure. A malformed/truncated firmware blob may therefore cause an out-of-bounds read. This must be fixed and tested before the driver is considered for adoption. The mode-reading helper also forms a timing pointer before checking its input/index; review and reorder the validation as part of hardening.
+
 Actions before adoption:
-1. Inspect the complete patch, including the remaining SPI probe/registration code and firmware handling.
-2. Compare the patch against Linux 7.3.5 APIs and the existing DRM/MIPI-DBI infrastructure.
-3. Identify the exact LCD panel/controller and its revision from stock device data or verified hardware inventory.
+1. Compare the complete patch against Linux 7.3.5 APIs and the existing DRM/MIPI-DBI infrastructure.
+2. Identify the exact LCD panel/controller and its revision from stock device data or verified hardware inventory.
+3. Confirm whether the target uses DPI+SPI or DSI and verify the corresponding host-controller and pin configuration.
 4. Obtain and validate the matching initialization sequence and timings.
 5. Define separate compatible/profile data when panel revisions require different sequences.
 6. Create and validate the matching `.panel` firmware asset and ensure it is packaged in NEXUS OS.
-7. Build and validate the driver and Device Tree on hardware before marking any profile supported.
+7. Harden firmware parsing and validate malformed-file handling.
+8. Build and validate the driver and Device Tree on hardware before marking any profile supported.
 
 Do not enable this compatible as a universal RG40XX H panel profile yet.
 
@@ -81,7 +84,7 @@ Do not apply solely because the patch mentions RG35XX H.
 
 | Patch | RG40XX H disposition |
 |---|---|
-| 0110 | High-priority display reference; firmware profile and hardware path not yet verified |
+| 0110 | High-priority display reference; firmware profile, hardware path and parser hardening not yet verified |
 | 0111 | RG35XX 2024-only DTS example |
 | 0153 | Not an RGB patch; UART5 changes only |
 | 0140 | Reference only; requires RG40XX H input inventory |
