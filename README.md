@@ -26,4 +26,4 @@ Laboratorium do odtwarzalnego przygotowania i testowania zmian jądra Linux dla 
 2. Przygotuj serię patchy w `patches/series`.
 3. Testuj na czystym drzewie: `bash scripts/test-series.sh`.
 
-Szczegóły znajdują się w `docs/WORKFLOW.md`.
+Szczegóły znajdują się w `docs/WORKFLOW.md`. Macierz rewizji i kompatybilności RG40XX H: `docs/RG40XX-H-COMPATIBILITY-MATRIX.md`.
