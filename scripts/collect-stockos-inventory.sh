@@ -53,7 +53,10 @@ for MOUNT in "$@"; do
     -iname '*display*' -o -iname '*wifi*' -o -iname '*bluetooth*' \
   \) -print0 2>/dev/null)
 done
-sort -o "$MANIFEST" "$MANIFEST"
+TMP_MANIFEST="$OUT/manifest.sorted.tsv"
+head -n 1 "$MANIFEST" > "$TMP_MANIFEST"
+tail -n +2 "$MANIFEST" | sort >> "$TMP_MANIFEST"
+mv "$TMP_MANIFEST" "$MANIFEST"
 echo "Liczba pozycji: $(($(wc -l < "$MANIFEST") - 1))" | tee -a "$REPORT"
 echo "Kopia DTB/DTBO i konfiguracji: $OUT/files" | tee -a "$REPORT"
 echo "Manifest SHA256: $MANIFEST" | tee -a "$REPORT"
