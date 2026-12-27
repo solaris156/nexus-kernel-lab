@@ -61,3 +61,49 @@ Nie potwierdziliśmy jeszcze, jaki panel jest fizycznie w egzemplarzu użytkowni
 - Upstreamowa propozycja panelu RG40XX: https://lkml.iu.edu/2411.0/04250.html
 - Seria zmian paneli RG35XX/RG40XX: https://lkml.iu.edu/2411.0/04241.html
 - Binding panelu: https://lore-kernel.gnuweeb.org/lkml/20241105-maybe-chamomile-7505214f737e%40spud/t/
+
+
+## Wynik lokalnego audytu użytkownika – 2026-12-27
+
+Uruchomiono `scripts/check-rg40xx-mainline.sh` na lokalnych źródłach Linux 7.3.5. Raport:
+
+### Joystick
+
+Wszystkie wymagane elementy są obecne w bazowym drzewie:
+
+- `drivers/input/joystick/adc-joystick.c`;
+- `drivers/iio/multiplexer/iio-mux.c`;
+- `drivers/mux/gpio.c`;
+- Kconfig: `JOYSTICK_ADC`, `IIO_MUX`, `MUX_GPIO`, `MUX_CORE`;
+- bindingi DT: `adc-joystick.yaml`, `io-channel-mux.yaml`, `gpio-mux.yaml`.
+
+Wniosek: nie trzeba przenosić własnego sterownika joysticka na tym etapie. Można przygotować konfigurację DTS opartą o sterowniki mainline. Nadal trzeba sprawdzić konfigurację Kconfig/defconfig oraz skompilować DTB i zwalidować go przez dt-schema.
+
+### Panel LCD
+
+Bazowy sterownik `panel-newvision-nv3052c.c` i jego opcja Kconfig są obecne, ale nie zawierają jeszcze rozpoznanej implementacji RG40XX V1. Brakuje też bindingu panelu wskazanego przez skrypt.
+
+Wniosek: konieczny jest osobny port rozszerzenia NV3052C i właściwego bindingu. Nie wolno jeszcze tworzyć aktywnego DTS panelu, dopóki nie ustalimy rewizji panelu i sekwencji inicjalizacji.
+
+### Device Tree i PWM
+
+- Etykieta GPADC istnieje.
+- Etykieta `gpio_keys_gamepad` istnieje.
+- Baza RG35XX Plus jest dostępna.
+- Skrypt nie znalazł gotowej etykiety PWM3 o nazwie `pwm3_pi13_pin` ani `pwm3_pin`. W patchu referencyjnym TetsuOS jest ona definiowana jako nowy węzeł pinctrl dla PI13, więc brak takiej etykiety w bazowym drzewie nie musi oznaczać problemu. Trzeba dodać ją w DTSI/DTS portu i sprawdzić konflikt pinów.
+- Skrypt potwierdził obecność ogólnych odwołań do pinów PI0/PI1/PI2, ale nie potwierdza jeszcze, że dokładne funkcje i kierunki GPIO są poprawne dla płyty RG40XX H.
+
+### Aktualny status
+
+| Obszar | Status |
+|---|---|
+| ADC joystick | Sterowniki i bindingi obecne; można przygotować DTS |
+| IIO/GPIO mux | Sterowniki i bindingi obecne; można przygotować DTS |
+| NV3052C | Bazowy sterownik obecny; rozszerzenie RG40XX do portowania |
+| Binding panelu | Brak; do dodania i walidacji |
+| PWM3/PI13 | Węzeł pinctrl do zdefiniowania i sprawdzenia |
+| DTS RG40XX H | Nadal referencyjny, nieaktywny |
+| Kompilacja DTB | Jeszcze niewykonana |
+| Test na konsoli | Jeszcze niewykonany |
+
+Wynik tego skryptu jest inwentaryzacją plików i symboli. Nie jest potwierdzeniem działania joysticka ani wyświetlacza na urządzeniu.
