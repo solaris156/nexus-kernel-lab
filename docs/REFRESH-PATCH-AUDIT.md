@@ -19,15 +19,29 @@ The patch bundle mixes changes for several Anbernic H700 devices. A patch applyi
 
 The binding declares `anbernic,rg40xx-panel` with fallback `panel-mipi-dpi-spi`. Its description identifies a 4.00-inch 640x480 24-bit IPS panel, YLM-LBV0400001X-V1, used in the RG40XX series.
 
-The driver supports panel configuration from firmware files under `panels/<compatible>.panel`, including timings and an initialization sequence. This is a promising reference for the RG40XX H display path, but it does not prove that every RG40XX H panel revision uses the same controller, wiring, timings, or initialization commands.
+The driver supports panel configuration from firmware files under `panels/<compatible>.panel`. The filename is built from the first string in the Device Tree `compatible` property. The file contains:
+- a magic header and format version;
+- physical dimensions and orientation;
+- reset, initialization, sleep, and backlight delays;
+- one or more display timings, including pixel clock and horizontal/vertical porch and sync values;
+- a panel-specific command byte sequence.
+
+The command stream supports MIPI commands with variable-length arguments and delay instructions. The driver validates the command stream before storing it and executes it during panel preparation. It also reads the MIPI display ID when the interface supports that operation, and logs the result; an unknown ID does not itself stop preparation.
+
+This means the kernel driver alone is not sufficient. A matching `.panel` firmware file must be created, included in the OS firmware tree/image, and matched to the panel compatible. The patch excerpt does not provide a verified RG40XX H firmware profile or prove that every RG40XX H panel revision uses the same controller, wiring, timings, or initialization commands.
+
+The binding's `panel-mipi-dpi-spi` compatible denotes a DPI pixel path with SPI command/control support, not proof that the panel pixels are transported over MIPI-DSI. The driver contains separate DSI and DBI/SPI paths; the exact RG40XX H wiring and host-controller path must be confirmed from its DTS and hardware.
+
+The inspected driver also creates debugfs entries for display ID and raw command writes when debugfs is enabled. Keep this diagnostic interface limited to privileged development/debug use; do not build normal user-facing functionality around arbitrary raw panel commands.
 
 Actions before adoption:
-1. Inspect the complete patch, including the remainder of `panel-mipi.c` and all firmware-format parsing and validation.
+1. Inspect the complete patch, including the remaining SPI probe/registration code and firmware handling.
 2. Compare the patch against Linux 7.3.5 APIs and the existing DRM/MIPI-DBI infrastructure.
 3. Identify the exact LCD panel/controller and its revision from stock device data or verified hardware inventory.
 4. Obtain and validate the matching initialization sequence and timings.
 5. Define separate compatible/profile data when panel revisions require different sequences.
-6. Build and validate the driver and Device Tree on hardware before marking any profile supported.
+6. Create and validate the matching `.panel` firmware asset and ensure it is packaged in NEXUS OS.
+7. Build and validate the driver and Device Tree on hardware before marking any profile supported.
 
 Do not enable this compatible as a universal RG40XX H panel profile yet.
 
@@ -67,7 +81,7 @@ Do not apply solely because the patch mentions RG35XX H.
 
 | Patch | RG40XX H disposition |
 |---|---|
-| 0110 | High-priority display reference; not yet adopted |
+| 0110 | High-priority display reference; firmware profile and hardware path not yet verified |
 | 0111 | RG35XX 2024-only DTS example |
 | 0153 | Not an RGB patch; UART5 changes only |
 | 0140 | Reference only; requires RG40XX H input inventory |
