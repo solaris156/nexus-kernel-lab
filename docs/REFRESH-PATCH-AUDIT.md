@@ -36,6 +36,23 @@ The inspected driver also creates debugfs entries for display ID and raw command
 
 Preliminary code-review item: the firmware loader reads `config->num_timings` to calculate the timing-array offset before it has explicitly verified that the blob contains the complete `panel_firmware_config` structure. A malformed/truncated firmware blob may therefore cause an out-of-bounds read. This must be fixed and tested before the driver is considered for adoption. The mode-reading helper also forms a timing pointer before checking its input/index; review and reorder the validation as part of hardening.
 
+#### Comparison with Linux 7.3.5
+
+The target kernel already contains the generic `drivers/gpu/drm/tiny/panel-mipi-dbi.c` driver. It:
+- loads a firmware file named from the first Device Tree `compatible` string, with a `.bin` suffix;
+- validates its magic, format version and command sequence;
+- executes MIPI DBI commands and delay instructions;
+- obtains the display mode from the Device Tree `panel-timing` property via `of_get_drm_panel_display_mode()`;
+- uses existing MIPI-DBI SPI helpers and existing regulator, reset GPIO and backlight infrastructure.
+
+Therefore, the target kernel already has firmware-based command sequences, but its generic MIPI-DBI firmware format does not carry the full timing, physical-size, orientation and interface configuration described by patch 0110. Its display timing is supplied separately through Device Tree. It is not a drop-in implementation of the patch's DPI+SPI driver.
+
+The target kernel also contains `panel-newvision-nv3052c.c`. This is a controller-specific SPI/MIPI-DBI panel driver with reset, regulator, initialization-register sequences, display-on/off and backlight handling. Its inspected compatible table includes `leadtek,ltk035c5444t`, `fascontek,fs035vg158`, and `anbernic,rg35xx-plus-panel`; it does not include `anbernic,rg40xx-panel`. The RG35XX Plus profile uses a 640x480 mode, but matching resolution alone does not establish that the RG40XX H panel uses the NV3052C controller or the same register sequence.
+
+The existing kernel also has MIPI-DSI framework APIs and several DSI panel drivers. Their presence does not establish that the RG40XX H board routes its display through DSI.
+
+Preliminary architecture decision: do not copy the NV3052C profile to RG40XX H based on resolution or family resemblance. First identify the RG40XX H panel controller and pixel/control wiring. If the confirmed panel uses NV3052C, assess adding a separately verified panel-info profile to the existing driver. If it uses a different controller but the same DPI+SPI architecture, compare a focused extension/new panel driver against the generic 0110 implementation. Consider full 0110 only if its additional interface and profile capabilities are actually needed after API compatibility and parser hardening.
+
 Actions before adoption:
 1. Compare the complete patch against Linux 7.3.5 APIs and the existing DRM/MIPI-DBI infrastructure.
 2. Identify the exact LCD panel/controller and its revision from stock device data or verified hardware inventory.
@@ -64,7 +81,7 @@ The shown changes do not implement RGB LED support for RG40XX H. Do not classify
 
 ### 0140 — ROCKNIX joypad conversion
 
-The patch replaces GPIO-key style input configuration in the RG35XX 2024 DTS with a `rocknix-singleadc-joypad` node. It configures ADC input, analog multiplexing GPIOs, axis mapping/tuning, polling, and button GPIO mappings. The patch also removes a substantial section from the RG35XX H DTS according to its file summary.
+The patch replaces GPIO-key style input configuration in the RG35XX 2024 DTS with a `rocknix-singleadc-joypad` node. It configures ADC input, analog multiplexing GPIOs, axis mapping/tuning, polling, and button GPIO mappings. The patch also removes a substantial section from the RG35XX H DTS according to the patch file summary.
 
 The RG35XX 2024 pin mapping and ADC settings are not evidence of RG40XX H compatibility. Do not apply this patch wholesale. First inventory the RG40XX H GPIO assignments, ADC channel, mux wiring, key mapping, and the exact ROCKNIX driver version/dependencies. Compare the existing Linux 7.3.5 ADC joystick and mux support before deciding whether a custom DTS-only configuration or a driver is needed.
 
